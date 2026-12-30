@@ -13,8 +13,9 @@ REMOTE="$(git remote get-url origin)"
 REPO="$(basename -s .git "$REMOTE")"
 OUT="$(pwd)/build/pages"
 
-# MSYS_NO_PATHCONV stops Git Bash on Windows from turning "/repo/" into a Windows path.
-MSYS_NO_PATHCONV=1 "$FLUTTER" build web --release --no-web-resources-cdn --base-href "/$REPO/" -o "$OUT"
+# MSYS_NO_PATHCONV stops Git Bash on Windows from turning "/repo/" into a Windows path. The output folder is given
+# relative to the repo, because Flutter's shader compiler on Windows cannot use a Git Bash path such as /c/Users/...
+MSYS_NO_PATHCONV=1 "$FLUTTER" build web --release --no-web-resources-cdn --base-href "/$REPO/" -o build/pages
 touch "$OUT/.nojekyll"   # serve every file as it is
 
 # Publish the build folder as the only content of gh-pages (a fresh commit each time).
