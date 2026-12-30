@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# Build the web app and publish it to GitHub Pages (the gh-pages branch of this repo).
+#
+#   bash scripts/deploy_pages.sh
+#
+# Needs Flutter 3.47.x on PATH (or FLUTTER=/path/to/flutter) and push rights to the repo.
+# The site is served at https://<owner>.github.io/<repo>/ , so the build uses that folder as its base.
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+FLUTTER="${FLUTTER:-flutter}"
+REMOTE="$(git remote get-url origin)"
+REPO="$(basename -s .git "$REMOTE")"
+OUT="$(pwd)/build/pages"
+
+"$FLUTTER" build web --release --no-web-resources-cdn --base-href "/$REPO/" -o "$OUT"
+touch "$OUT/.nojekyll"   # serve every file as it is
+
+# Publish the build folder as the only content of gh-pages (a fresh commit each time).
+TMP="$(mktemp -d)"
+cp -r "$OUT/." "$TMP/"
+cd "$TMP"
+git init -q -b gh-pages
+git add -A
+git -c commit.gpgsign=false commit -q -m "Deploy $(date -u +%Y-%m-%dT%H:%MZ)"
+git push -f "$REMOTE" gh-pages
+cd - >/dev/null
+rm -rf "$TMP"
+echo "Published. Live in a minute or two at the GitHub Pages address of this repo."
