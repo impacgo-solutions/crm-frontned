@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:web/web.dart' as web;
 
 import '../core/theme/app_colors.dart';
+import '../data/catalog.dart';
 import '../data/crm_service.dart';
 import '../data/erp_service.dart';
 import '../data/insights.dart';
@@ -26,7 +27,40 @@ class CrmStore extends AsyncNotifier<Map<String, List<Rec>>> {
 
   void _put(String module, List<Rec> records) => state = AsyncData({...state.value!, module: records});
 
-  static const _tracked = {'status': 'Status', 'stage': 'Stage', 'ownerId': 'Owner', 'amount': 'Amount', 'closeDate': 'Close date'};
+  /// Modules whose changes are not worth an audit line (bookkeeping the CRM does by itself).
+  static const _unaudited = {'enrollments'};
+
+  static bool _same(Object? a, Object? b) => a == b || ((a == null || a == '') && (b == null || b == ''));
+
+  static String? _linesText(Object? items) {
+    final lines = items is List ? items : const [];
+    if (lines.isEmpty) return null;
+    return [for (final l in lines.cast<Map>()) '${l['qty']} × ${l['name']}${(l['discount'] as num? ?? 0) > 0 ? ' (−${l['discount']}%)' : ''}'].join(', ');
+  }
+
+  /// Audit trail: who created, changed, deleted or restored which record, and every field's old and new value.
+  void _audit(String module, Rec? before, Rec? after, {String? event}) {
+    final m = moduleById[module];
+    final rec = after ?? before;
+    if (m == null || rec == null || _unaudited.contains(module)) return;
+    final now = DateTime.now();
+    final rows = <Rec>[];
+    void add(String? field, String label, [Object? from, Object? to]) => rows.add({
+          'id': 'h-${_list('history').length + rows.length}-${now.microsecondsSinceEpoch}', 'parent': rec['id'], 'module': module,
+          'name': '${rec[m.titleKey] ?? ''}', 'field': field, 'label': label, 'from': from, 'to': to, 'date': now, 'by': ref.read(meProvider),
+        });
+    if (event != null) {
+      add(null, event);
+    } else if (before == null) {
+      add(null, 'Created');
+    } else {
+      for (final f in m.fields) {
+        if (!_same(before[f.key], after![f.key])) add(f.key, f.label, before[f.key], after[f.key]);
+      }
+      if (_linesText(before['items']) != _linesText(after!['items'])) add('items', 'Products', _linesText(before['items']), _linesText(after['items']));
+    }
+    if (rows.isNotEmpty) _put('history', [...rows.reversed, ..._list('history')]);
+  }
 
   Future<Rec> save(String module, Rec record) async {
     final isNew = record['id'] == null;
@@ -35,6 +69,11 @@ class CrmStore extends AsyncNotifier<Map<String, List<Rec>>> {
     if (isNew && module == 'leads' && draft['ownerId'] == null) {
       final rule = orderedRules(_list('assignmentRules')).where((r) => ruleMatches(r, draft)).firstOrNull;
       if (rule != null) draft['ownerId'] = rule['assigneeId'];
+    }
+    // A company or lead in a listed city joins that territory.
+    if ((module == 'accounts' || module == 'leads') && draft['territoryId'] == null) {
+      final t = territoryFor(_list('territories'), draft['city']);
+      if (t != null) draft['territoryId'] = t;
     }
     // Nobody picked and no rule matched: the person saving owns it.
     if (isNew && draft['ownerId'] == null && moduleById[module]?.field('ownerId') != null) draft['ownerId'] = ref.read(meProvider);
@@ -49,13 +88,7 @@ class CrmStore extends AsyncNotifier<Map<String, List<Rec>>> {
     final i = list.indexWhere((r) => r['id'] == saved['id']);
     i < 0 ? list.insert(0, saved) : list[i] = saved;
     _put(module, list);
-    if (before != null) {
-      for (final e in _tracked.entries) {
-        if (before[e.key] != saved[e.key]) {
-          _put('history', [{'id': 'h-${_list('history').length}', 'parent': saved['id'], 'field': e.key, 'label': e.value, 'from': before[e.key], 'to': saved[e.key], 'date': DateTime.now()}, ..._list('history')]);
-        }
-      }
-    }
+    _audit(module, before, saved);
     final trigger = isNew && module == 'leads' ? 'Lead created' : (stageChanged ? 'Deal stage changes' : null);
     for (final w in _list('workflows').where((w) => trigger != null && w['active'] == true && w['trigger'] == trigger).toList()) {
       await save('tasks', {
@@ -136,6 +169,9 @@ class CrmStore extends AsyncNotifier<Map<String, List<Rec>>> {
     await save('tasks', stepTask(seq, moved, next, record, DateTime.now()));
   }
 
+  /// Adds a line to a record's activity stream.
+  void addNote(Object? parent, String text) => _note(parent, text);
+
   /// A line in the record's activity stream.
   void _note(Object? parent, String text) =>
       _put('notes', [{'id': 'notes-auto-${_list('notes').length}-${DateTime.now().microsecondsSinceEpoch}', 'parent': parent, 'name': text, 'date': DateTime.now()}, ..._list('notes')]);
@@ -153,11 +189,59 @@ class CrmStore extends AsyncNotifier<Map<String, List<Rec>>> {
   }
 
   /// Deletes [ids] and returns the deleted records, so an Undo can put them back with [restore].
+  /// Deleted records also go to the Recycle Bin, where they can be restored later.
   Future<List<Rec>> remove(String module, Set<String> ids) async {
     final gone = _list(module).where((r) => ids.contains(r['id'])).toList();
     await _service.delete(module, ids);
     _put(module, _list(module).where((r) => !ids.contains(r['id'])).toList());
+    final now = DateTime.now();
+    final title = moduleById[module]?.titleKey ?? 'name';
+    _put('recycleBin', [
+      for (final r in gone)
+        {'id': 'bin-${r['id']}-${now.microsecondsSinceEpoch}', 'module': module, 'recordId': r['id'], 'name': '${r[title] ?? r['id']}', 'record': r, 'deletedAt': now, 'by': ref.read(meProvider)},
+      ..._list('recycleBin'),
+    ]);
+    for (final r in gone) {
+      _audit(module, r, null, event: 'Deleted');
+    }
     return gone;
+  }
+
+  /// Puts a record from the Recycle Bin back where it was.
+  Future<void> restoreFromBin(Rec entry) async {
+    final module = '${entry['module']}';
+    final record = Map<String, Object?>.from(entry['record'] as Map);
+    await restore(module, [record]);
+    _audit(module, null, record, event: 'Restored');
+  }
+
+  /// Deletes Recycle Bin entries for good.
+  void purge(Set<Object?> binIds) => _put('recycleBin', _list('recycleBin').where((b) => !binIds.contains(b['id'])).toList());
+
+  /// Erases what identifies a person (Digital Personal Data Protection Act): name, contact details, address and
+  /// consent, also in the audit trail and in emails. Deals, cases and activities stay, without the person's details.
+  Future<void> erasePersonalData(String module, Rec record) async {
+    final id = record['id'];
+    final email = emailKey(record['email']);
+    final erased = {
+      ...record, 'name': erasedName, for (final k in personalFields) k: null,
+      'emailOptIn': false, 'whatsappOptIn': false, 'doNotCall': true, 'erasedAt': DateTime.now(),
+    };
+    final saved = await _service.save(module, erased);
+    _put(module, [for (final r in _list(module)) r['id'] == id ? saved : r]);
+    _put('history', [
+      for (final h in _list('history'))
+        h['parent'] == id ? {...h, 'name': erasedName, if (h['field'] == 'name' || personalFields.contains(h['field'])) ...{'from': '(erased)', 'to': '(erased)'}} : h,
+    ]);
+    if (email.isNotEmpty) {
+      _put('emails', [
+        for (final e in _list('emails'))
+          emailKey(e['to']) == email || emailKey(e['from']) == email
+              ? {...e, if (emailKey(e['to']) == email) 'to': '(erased)', if (emailKey(e['from']) == email) 'from': '(erased)'}
+              : e,
+      ]);
+    }
+    _audit(module, null, saved, event: 'Personal data erased');
   }
 
   /// Merges duplicate [otherId] into [keepId]: [keepId] keeps its own values and takes the other's where it has none,
@@ -207,6 +291,11 @@ class CrmStore extends AsyncNotifier<Map<String, List<Rec>>> {
       i < 0 ? list.insert(0, saved) : list[i] = saved;
     }
     _put(module, list);
+    // Back from an Undo: no longer in the Recycle Bin.
+    final ids = {for (final r in records) r['id']};
+    if (_list('recycleBin').any((b) => b['module'] == module && ids.contains(b['recordId']))) {
+      _put('recycleBin', _list('recycleBin').where((b) => !(b['module'] == module && ids.contains(b['recordId']))).toList());
+    }
   }
 }
 

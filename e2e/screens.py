@@ -19,7 +19,7 @@ with sync_playwright() as p:
         page.on('console', lambda m: errors.append(m.text) if m.type in ('error', 'warning') else None)
         page.on('pageerror', lambda e: errors.append(str(e)))
         page.goto(BASE)
-        page.get_by_text('Open deals').first.wait_for(timeout=30000)
+        page.get_by_text('Open Deals').first.wait_for(timeout=30000)
         for route in ROUTES:
             before = len(errors)
             page.evaluate(f"location.hash = '/{route}'")

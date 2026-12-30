@@ -20,10 +20,12 @@ import 'common.dart';
 import 'convert_wizard.dart';
 import 'customer_view.dart';
 import 'deal_panel.dart';
+import 'deal_products.dart';
 import 'emails.dart';
 import 'log_call.dart';
 import 'merge.dart';
 import 'print_preview.dart';
+import 'privacy.dart';
 import 'record_form.dart';
 import 'sla.dart';
 import 'sequences.dart';
@@ -215,6 +217,7 @@ class _RecordDetailState extends ConsumerState<RecordDetail> {
     );
 
     final related = <Widget>[
+      if (isDeal) ...[DealProductsCard(deal: r), const SizedBox(height: 16)],
       if (const ['leads', 'contacts', 'opportunities'].contains(widget.module) && (widget.module != 'leads' || r['status'] != 'Converted')) ...[
         SequenceCard(module: widget.module, record: r),
         const SizedBox(height: 16),
@@ -223,13 +226,14 @@ class _RecordDetailState extends ConsumerState<RecordDetail> {
       for (final id in widget.related ?? _related)
         for (final link in moduleById[id]!.fields.where((f) => f.link == widget.module && f.key != 'ownerId'))
           _relatedCard(id, link),
-      if (widget.module == 'leads') ...[LeadScoreCard(lead: r), const SizedBox(height: 16), HistoryCard(id: widget.id), const SizedBox(height: 16)],
-      if (isDeal) ...[HistoryCard(id: widget.id), const SizedBox(height: 16)],
+      if (widget.module == 'leads') ...[LeadScoreCard(lead: r), const SizedBox(height: 16)],
       if (widget.module == 'users') for (final id in ['accounts', 'opportunities', 'tasks']) _relatedCard(id, moduleById[id]!.field('ownerId')!),
+      // Every record keeps its own audit trail.
+      if (widget.module != 'users') ...[HistoryCard(id: widget.id), const SizedBox(height: 16)],
     ];
 
     final stream = SectionCard(
-      title: 'Activity stream',
+      title: 'Activity Stream',
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         if (role.write && const ['leads', 'accounts', 'contacts', 'opportunities'].contains(widget.module)) ...[
           Wrap(spacing: 8, runSpacing: 8, children: [
@@ -316,6 +320,11 @@ class _RecordDetailState extends ConsumerState<RecordDetail> {
             if (a == 'customer') return showCustomerView(context, r);
             if (a == 'print') return showPrintPreview(context, ref, m, r);
             if (a == 'merge') return showMerge(context, ref, widget.module, r);
+            if (a == 'privacyExport') return exportPersonalData(context, ref, widget.module, r);
+            if (a == 'privacyErase') {
+              await erasePersonalDataFlow(context, ref, widget.module, r);
+              return;
+            }
             if (a == 'copy') {
               await showRecordForm(context, widget.module, initial: {...r}..remove('id')..remove('createdAt'));
               return;
@@ -329,6 +338,9 @@ class _RecordDetailState extends ConsumerState<RecordDetail> {
             const PopupMenuItem(value: 'print', child: Text('Print preview')),
             if (role.write) const PopupMenuItem(value: 'copy', child: Text('Duplicate')),
             if (role.write && role.delete && mergeModules.contains(widget.module)) const PopupMenuItem(value: 'merge', child: Text('Merge a duplicate…')),
+            if (const ['leads', 'contacts'].contains(widget.module)) const PopupMenuItem(value: 'privacyExport', child: Text('Download personal data')),
+            if (role.delete && const ['leads', 'contacts'].contains(widget.module) && r['erasedAt'] == null)
+              const PopupMenuItem(value: 'privacyErase', child: Text('Erase personal data…')),
             if (role.delete) const PopupMenuItem(value: 'delete', child: Text('Delete')),
           ],
         ),

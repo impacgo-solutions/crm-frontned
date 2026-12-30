@@ -20,7 +20,7 @@ class LeadSourcesTab extends ConsumerWidget {
     final leads = ref.watch(recordsProvider('leads'));
     final opps = ref.watch(recordsProvider('opportunities'));
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      const PageHeader(title: 'Lead Sources', subtitle: 'Volume, conversion and revenue by source'),
+      const PageHeader(title: 'Lead Sources', subtitle: 'Volume, Conversion and Revenue by Source'),
       SectionCard(
         child: LayoutBuilder(
           builder: (context, c) => SingleChildScrollView(
@@ -109,7 +109,7 @@ class _SegmentsTabState extends ConsumerState<SegmentsTab> {
         ]),
       ),
       const SizedBox(height: 16),
-      SectionCard(title: 'Companies by segment', child: BarList(data: sumBy(accounts, 'segment'))),
+      SectionCard(title: 'Companies by Segment', child: BarList(data: sumBy(accounts, 'segment'))),
     ]);
   }
 }

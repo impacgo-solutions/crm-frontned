@@ -144,7 +144,7 @@ class MyTargetCard extends ConsumerWidget {
     final go = ref.read(routeProvider.notifier).go;
     if (a == null || a.revenue <= 0) {
       return SectionCard(
-        title: mine ? 'My target' : 'Team target',
+        title: mine ? 'My Target' : 'Team Target',
         child: Row(children: [
           Expanded(child: Text('No target set yet.', style: TextStyle(color: AppColors.textSoft))),
           if (manager) TextButton(onPressed: () => go('people'), child: const Text('Set targets')),
@@ -153,7 +153,7 @@ class MyTargetCard extends ConsumerWidget {
     }
     final color = paceColor(a.pace);
     return SectionCard(
-      title: mine ? 'My target, $period' : 'Team target, $period',
+      title: mine ? 'My Target — ${quarter ? 'This Quarter' : 'This Month'}' : 'Team Target — ${quarter ? 'This Quarter' : 'This Month'}',
       action: TextButton(onPressed: () => go('people'), child: Text(manager ? 'Targets by person' : 'See the team')),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Wrap(spacing: 12, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [

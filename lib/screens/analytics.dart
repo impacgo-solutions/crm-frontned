@@ -33,10 +33,10 @@ class FunnelReport extends ConsumerWidget {
     final closed = opps.where((o) => !isOpenDeal(o)).length;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       const PageHeader(title: 'Funnel and Conversion'),
-      SectionCard(title: 'Sales funnel', child: BarList(data: funnel)),
+      SectionCard(title: 'Sales Funnel', child: BarList(data: funnel)),
       const SizedBox(height: 16),
       SectionCard(
-        title: 'Conversion rates',
+        title: 'Conversion Rates',
         child: BarList(data: {
           'Lead to deal': leads.isEmpty ? 0 : (converted * 100 / leads.length).round(),
           'Win rate': closed == 0 ? 0 : (won * 100 / closed).round(),
@@ -52,7 +52,7 @@ class PeopleReport extends StatelessWidget {
   const PeopleReport({super.key});
 
   @override
-  Widget build(BuildContext context) => const TargetsBoard(title: 'Salespeople and targets');
+  Widget build(BuildContext context) => const TargetsBoard(title: 'Salespeople and Targets');
 }
 
 class LostReport extends ConsumerWidget {
@@ -63,10 +63,10 @@ class LostReport extends ConsumerWidget {
     final lost = ref.watch(recordsProvider('opportunities')).where((o) => o['stage'] == 'Lost').toList();
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       PageHeader(title: 'Lost Deal Analysis', subtitle: '${lost.length} deals, ${moneyShort(_amount(lost))} lost'),
-      SectionCard(title: 'Value lost by reason', child: BarList(data: sumBy(lost, 'lostReason', 'amount'), format: moneyShort)),
+      SectionCard(title: 'Value Lost by Reason', child: BarList(data: sumBy(lost, 'lostReason', 'amount'), format: moneyShort)),
       const SizedBox(height: 16),
       SectionCard(
-        title: 'Lost deals',
+        title: 'Lost Deals',
         child: Column(children: [
           for (final o in lost)
             ListTile(
@@ -102,10 +102,10 @@ class AcquisitionReport extends ConsumerWidget {
     }
 
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      const PageHeader(title: 'Customer Acquisition', subtitle: 'New records per month'),
-      SectionCard(title: 'New accounts', child: BarList(data: monthly('accounts'))),
+      const PageHeader(title: 'Customer Acquisition', subtitle: 'New Records per Month'),
+      SectionCard(title: 'New Companies', child: BarList(data: monthly('accounts'))),
       const SizedBox(height: 16),
-      SectionCard(title: 'New leads', child: BarList(data: monthly('leads'))),
+      SectionCard(title: 'New Leads', child: BarList(data: monthly('leads'))),
     ]);
   }
 }

@@ -12,14 +12,16 @@ String _cell(String v) {
 
 void downloadCsv(String name, List<String> headers, List<List<String>> rows) {
   final text = [headers, ...rows].map((r) => r.map(_cell).join(',')).join('\r\n');
-  final blob = web.Blob(
-    [utf8.encode('\uFEFF$text').toJS].toJS,
-    web.BlobPropertyBag(type: 'text/csv;charset=utf-8'),
-  );
+  downloadText('$name.csv', '\uFEFF$text', 'text/csv;charset=utf-8');
+}
+
+/// Saves [text] as a file called [fileName] in the browser's downloads.
+void downloadText(String fileName, String text, String type) {
+  final blob = web.Blob([utf8.encode(text).toJS].toJS, web.BlobPropertyBag(type: type));
   final url = web.URL.createObjectURL(blob);
   web.HTMLAnchorElement()
     ..href = url
-    ..download = '$name.csv'
+    ..download = fileName
     ..click();
   web.URL.revokeObjectURL(url);
 }

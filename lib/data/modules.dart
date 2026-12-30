@@ -27,6 +27,18 @@ const _contact = FieldDef('contactId', 'Contact', _ln, link: 'contacts');
 // Tasks made from a lead or a deal ("Follow up", "Next step") keep that link.
 const _lead = FieldDef('leadId', 'Lead', _ln, link: 'leads');
 const _deal = FieldDef('opportunityId', 'Deal', _ln, link: 'opportunities');
+// Set from the city when left empty (see CrmStore.save).
+const _territory = FieldDef('territoryId', 'Territory', _ln, link: 'territories', filter: true);
+// Consent to be contacted, kept with the person for the Digital Personal Data Protection Act.
+const consentSources = ['Web form', 'Phone call', 'Email', 'WhatsApp', 'In person', 'Imported'];
+const _consent = [
+  FieldDef('emailOptIn', 'Email consent', FieldType.toggle),
+  FieldDef('whatsappOptIn', 'WhatsApp consent', FieldType.toggle),
+  FieldDef('consentDate', 'Consent recorded on', FieldType.date),
+  FieldDef('consentSource', 'Consent source', _ch, options: consentSources),
+];
+const productCategories = ['Software licence', 'Subscription', 'Hardware', 'Implementation', 'Training', 'Support'];
+const gstRates = ['0%', '5%', '12%', '18%', '28%'];
 
 /// Fields a new record asks for first; the rest wait under "More details".
 /// Required fields are always shown.
@@ -63,7 +75,7 @@ const modules = <ModuleDef>[
       FieldDef('sicCode', 'SIC code', _t),
       FieldDef('segment', 'Segment', _ch, options: ['Enterprise', 'Mid-market', 'Small business'], list: true, filter: true),
       FieldDef('customerCode', 'Customer master code', _t),
-      ..._address, _owner, _desc,
+      ..._address, _territory, _owner, _desc,
     ],
   ),
   ModuleDef(
@@ -78,6 +90,7 @@ const modules = <ModuleDef>[
       FieldDef('email', 'Email', FieldType.email, list: true),
       FieldDef('phone', 'Phone', FieldType.phone, list: true),
       FieldDef('doNotCall', 'Do not call', FieldType.toggle),
+      ..._consent,
       ..._address, _owner, _desc,
     ],
   ),
@@ -96,7 +109,8 @@ const modules = <ModuleDef>[
       FieldDef('email', 'Email', FieldType.email),
       FieldDef('website', 'Website', FieldType.url),
       FieldDef('doNotCall', 'Do not call', FieldType.toggle),
-      ..._address, _owner, _desc,
+      ..._consent,
+      ..._address, _territory, _owner, _desc,
     ],
   ),
   ModuleDef(
@@ -420,7 +434,7 @@ const modules = <ModuleDef>[
     ],
   ),
   ModuleDef(
-    id: 'enrollments', label: 'Sequence runs', singular: 'Sequence run', icon: Icons.playlist_add_check, group: 'Admin', nav: false,
+    id: 'enrollments', label: 'Sequence Runs', singular: 'Sequence run', icon: Icons.playlist_add_check, group: 'Admin', nav: false,
     help: 'Who is in which sequence.',
     fields: [
       FieldDef('name', 'Name', _t, list: true),
@@ -447,6 +461,75 @@ const modules = <ModuleDef>[
       FieldDef('ip', 'IP address', _t, list: true),
       FieldDef('status', 'Result', _ch, options: ['Success', 'Denied'], list: true, filter: true),
       FieldDef('date', 'When', FieldType.dateTime, list: true),
+    ],
+  ),
+  ModuleDef(
+    id: 'products', label: 'Products', singular: 'Product', icon: Icons.inventory_2_outlined, group: 'Sales',
+    help: 'What you sell, with its list price and GST. Add products to a deal to build its quotation; the deal amount then follows them.',
+    fields: [
+      FieldDef('name', 'Name', _t, required: true, list: true),
+      FieldDef('code', 'Product code', _t, list: true),
+      FieldDef('category', 'Category', _ch, options: productCategories, list: true, filter: true),
+      FieldDef('unit', 'Unit', _ch, options: ['Each', 'User per month', 'User per year', 'Hour', 'Day', 'Year'], list: true),
+      FieldDef('price', 'List price', FieldType.money, required: true, list: true),
+      FieldDef('tax', 'GST', _ch, options: gstRates, required: true, list: true),
+      FieldDef('hsn', 'HSN/SAC code', _t),
+      FieldDef('active', 'Active', FieldType.toggle, list: true),
+      _desc,
+    ],
+  ),
+  ModuleDef(
+    id: 'priceLists', label: 'Price Lists', singular: 'Price List', icon: Icons.sell_outlined, group: 'Sales',
+    help: 'Prices for a kind of customer, as a change to the list price: -15 means 15% below list. A deal uses the list for its company type unless you pick another.',
+    fields: [
+      FieldDef('name', 'Name', _t, required: true, list: true),
+      FieldDef('adjustment', 'Change to list price (%)', FieldType.number, required: true, list: true),
+      FieldDef('appliesTo', 'Used for company type', _ch, options: ['All', 'Customer', 'Partner', 'Reseller', 'Investor'], list: true),
+      FieldDef('active', 'Active', FieldType.toggle, list: true),
+      _desc,
+    ],
+  ),
+  ModuleDef(
+    id: 'approvals', label: 'Approvals', singular: 'Approval', icon: Icons.fact_check_outlined, group: 'Sales', nav: false,
+    help: 'A discount above the limit in General Settings waits for a manager before the quotation can go out.',
+    fields: [
+      FieldDef('name', 'Request', _t, required: true, list: true),
+      FieldDef('opportunityId', 'Deal', _ln, link: 'opportunities', list: true),
+      FieldDef('discount', 'Discount asked (%)', FieldType.number, list: true),
+      FieldDef('amount', 'Deal value after discount', FieldType.money, list: true),
+      FieldDef('requestedBy', 'Requested by', _ln, link: 'users', list: true, filter: true),
+      FieldDef('approverId', 'Approver', _ln, link: 'users'),
+      FieldDef('status', 'Status', _ch, options: ['Pending', 'Approved', 'Rejected'], list: true, filter: true),
+      FieldDef('reason', 'Reason', FieldType.multiline),
+      FieldDef('decidedAt', 'Decided on', FieldType.dateTime),
+      FieldDef('comment', 'Manager comment', FieldType.multiline),
+    ],
+  ),
+  ModuleDef(
+    id: 'territories', label: 'Territories', singular: 'Territory', icon: Icons.map_outlined, group: 'Admin', nav: false,
+    help: 'Sales regions. A new company or lead whose city is listed joins that territory by itself; lists and reports filter by territory.',
+    fields: [
+      FieldDef('name', 'Name', _t, required: true, list: true),
+      FieldDef('cities', 'Cities (comma separated)', _t, list: true),
+      FieldDef('ownerId', 'Territory manager', _ln, link: 'users', list: true),
+      FieldDef('active', 'Active', FieldType.toggle, list: true),
+      _desc,
+    ],
+  ),
+  ModuleDef(
+    id: 'reportSchedules', label: 'Scheduled Reports', singular: 'Scheduled Report', icon: Icons.schedule_send_outlined, group: 'Admin', nav: false,
+    help: 'Reports emailed on a schedule, as a CSV file.',
+    fields: [
+      FieldDef('name', 'Report', _t, required: true, list: true),
+      FieldDef('reportId', 'Report type', _t),
+      FieldDef('frequency', 'How often', _ch, options: ['Daily', 'Weekly', 'Monthly'], list: true),
+      FieldDef('day', 'Day', _t, list: true),
+      FieldDef('time', 'Time', _t, list: true),
+      FieldDef('period', 'Period', _t),
+      FieldDef('recipients', 'Send to', _t, list: true),
+      FieldDef('active', 'Active', FieldType.toggle, list: true),
+      FieldDef('lastSent', 'Last sent', FieldType.dateTime),
+      FieldDef('ownerId', 'Set up by', _ln, link: 'users'),
     ],
   ),
 ];

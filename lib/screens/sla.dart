@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../core/theme/app_colors.dart';
-import '../core/theme/breakpoints.dart';
 import '../data/playbooks.dart';
 import '../models/module.dart';
 import '../riverpod/access.dart';
@@ -12,6 +11,8 @@ import '../widgets/page_header.dart';
 import '../widgets/responsive_grid.dart';
 import '../widgets/section_card.dart';
 import '../widgets/stat_card.dart';
+import '../widgets/dashboard_parts.dart';
+import '../widgets/two_col_layout.dart';
 import '../widgets/toast/toast_service.dart';
 import 'common.dart';
 import 'emails.dart';
@@ -134,7 +135,7 @@ class SlaCard extends ConsumerWidget {
     final open = !closedCaseStatuses.contains(c['status']);
     final now = DateTime.now();
     if (sla == null) {
-      return SectionCard(title: 'Service level', child: Text('No SLA policy covers ${c['priority'] ?? 'this'} priority. Add one under Administration > SLA Policies.', style: TextStyle(color: AppColors.textSoft)));
+      return SectionCard(title: 'Service Level', child: Text('No SLA policy covers ${c['priority'] ?? 'this'} priority. Add one under Administration > SLA Policies.', style: TextStyle(color: AppColors.textSoft)));
     }
     Widget clock(SlaClock k) {
       final color = slaColor(k.state);
@@ -158,7 +159,7 @@ class SlaCard extends ConsumerWidget {
     final p = sla.policy;
     final risky = open && (sla.current.state == SlaState.breached || sla.current.state == SlaState.atRisk);
     return SectionCard(
-      title: 'Service level',
+      title: 'Service Level',
       hint: '${p['priority']}: reply within ${p['responseHours']}h, resolve within ${p['resolveHours']}h · ${p['businessHours'] == true ? 'business hours' : 'round the clock'}',
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         clock(sla.response),
@@ -204,45 +205,49 @@ class ServiceDeskScreen extends ConsumerWidget {
     final urgent = urgentCases(ref, open);
     final write = ref.watch(roleProvider).write;
     final go = ref.read(routeProvider.notifier).go;
+    final breached = count(SlaState.breached), atRisk = count(SlaState.atRisk);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      PageHeader(title: 'Service desk', subtitle: '${open.length} open cases · ${count(SlaState.breached)} overdue · ${count(SlaState.atRisk)} close to the limit'),
+      PageHeader(title: 'Service Desk', subtitle: '${open.length} open cases · $breached overdue · $atRisk close to the limit'),
       const HelpBanner(id: 'servicedesk', text: 'Every case has a time limit for the first reply and for the fix, set by its priority under Administration > SLA Policies. Cases waiting on the customer (Pending) are paused.'),
-      ResponsiveGrid(columns: 4, collapsedColumns: 2, collapseBreakpoint: kTabletBreakpoint, children: [
-        StatCard(icon: Icons.error_outline, iconBg: AppColors.redBg, iconFg: AppColors.red, value: '${count(SlaState.breached)}', label: 'Overdue', onTap: () => go('cases')),
-        StatCard(icon: Icons.timer_outlined, iconBg: AppColors.amberBg, iconFg: AppColors.amber, value: '${count(SlaState.atRisk)}', label: 'Close to the limit', onTap: () => go('cases')),
-        StatCard(icon: Icons.verified_outlined, iconBg: AppColors.greenBg, iconFg: AppColors.green, value: closed.isEmpty ? '—' : '${(met * 100 / closed.length).round()}%', label: 'SLA met, last 30 days'),
-        StatCard(icon: Icons.sentiment_satisfied_alt_outlined, iconBg: AppColors.blue50, iconFg: AppColors.blue600, value: rated.isEmpty ? '—' : '${(happy * 100 / rated.length).round()}%', label: 'Customers satisfied', trend: '${rated.length} answers'),
-      ]),
-      const SizedBox(height: 16),
-      SectionCard(
-        title: 'Pick these up first',
-        hint: 'Overdue, then closest to the limit',
-        child: Column(children: [
-          if (urgent.isEmpty) Padding(padding: const EdgeInsets.all(8), child: Text('Nothing is close to its limit.', style: TextStyle(color: AppColors.textFaint))),
-          for (final (c, s) in urgent)
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: Icon(s.current.state == SlaState.breached ? Icons.error : Icons.timer_outlined, color: slaColor(s.current.state)),
-              title: Text('${c['number'] ?? ''} ${c['name']}', style: const TextStyle(fontWeight: FontWeight.w600)),
-              subtitle: Text('${slaText(s.current, DateTime.now())} · ${c['priority']} · ${titleOf(ref, 'accounts', c['accountId'])} · ${titleOf(ref, 'users', c['ownerId'])}'),
-              trailing: !write
-                  ? null
-                  : s.response.open
-                      ? TextButton(onPressed: () => replyToCase(context, ref, c), child: const Text('Reply'))
-                      : TextButton(onPressed: () => escalateCase(context, ref, c), child: const Text('Escalate')),
-              onTap: () => go('cases/${c['id']}'),
-            ),
+      Padding(
+        padding: const EdgeInsets.only(bottom: 18),
+        child: ResponsiveGrid(columns: 4, children: [
+          StatCard(icon: Icons.error_outline, iconBg: AppColors.redBg, iconFg: AppColors.red, value: '$breached', label: 'Overdue', trend: breached == 0 ? 'All clear' : 'Needs action', tone: breached == 0 ? StatTone.good : StatTone.bad, onTap: () => go('cases')),
+          StatCard(icon: Icons.timer_outlined, iconBg: AppColors.amberBg, iconFg: AppColors.amber, value: '$atRisk', label: 'Close to the Limit', trend: atRisk == 0 ? 'None' : 'Reply soon', tone: atRisk == 0 ? StatTone.neutral : StatTone.warning, onTap: () => go('cases')),
+          StatCard(icon: Icons.verified_outlined, iconBg: AppColors.greenBg, iconFg: AppColors.green, value: closed.isEmpty ? '—' : '${(met * 100 / closed.length).round()}%', label: 'SLA Met', trend: 'Last 30 days', tone: StatTone.neutral),
+          StatCard(icon: Icons.sentiment_satisfied_alt_outlined, iconBg: AppColors.blue50, iconFg: AppColors.blue600, value: rated.isEmpty ? '—' : '${(happy * 100 / rated.length).round()}%', label: 'Customers Satisfied', trend: '${rated.length} answers', tone: StatTone.neutral),
         ]),
       ),
-      const SizedBox(height: 16),
-      LayoutBuilder(builder: (context, box) {
-        final wide = box.maxWidth >= 760;
-        final w = wide ? (box.maxWidth - 16) / 2 : box.maxWidth;
-        return Wrap(spacing: 16, runSpacing: 16, children: [
-          SizedBox(width: w, child: SectionCard(title: 'Open cases by priority', child: BarList(data: {for (final p in const ['Urgent', 'High', 'Normal', 'Low']) p: open.where((c) => c['priority'] == p).length}))),
-          SizedBox(width: w, child: SectionCard(title: 'Customer satisfaction', child: BarList(data: {for (final l in const ['Satisfied', 'Neutral', 'Unhappy']) l: rated.where((c) => c['satisfaction'] == l).length}))),
-        ]);
-      }),
+      TwoColLayout(
+        left: DashboardCard(
+          title: 'Pick These Up First',
+          hint: 'Overdue, then closest to the limit',
+          onTap: () => go('cases'),
+          padding: const EdgeInsets.fromLTRB(20, 4, 20, 10),
+          child: Column(children: [
+            if (urgent.isEmpty) Padding(padding: const EdgeInsets.symmetric(vertical: 12), child: Text('Nothing is close to its limit.', style: TextStyle(color: AppColors.textFaint))),
+            for (final (i, (c, s)) in urgent.indexed)
+              ActivityTile(
+                icon: s.current.state == SlaState.breached ? Icons.error_outline : Icons.timer_outlined,
+                color: slaColor(s.current.state),
+                title: '${c['number'] ?? ''} ${c['name']}',
+                subtitle: '${slaText(s.current, DateTime.now())} · ${c['priority']} · ${titleOf(ref, 'accounts', c['accountId'])} · ${titleOf(ref, 'users', c['ownerId'])}',
+                trailing: !write
+                    ? null
+                    : s.response.open
+                        ? TextButton(onPressed: () => replyToCase(context, ref, c), child: const Text('Reply'))
+                        : TextButton(onPressed: () => escalateCase(context, ref, c), child: const Text('Escalate')),
+                onTap: () => go('cases/${c['id']}'),
+                last: i == urgent.length - 1,
+              ),
+          ]),
+        ),
+        right: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          DashboardCard(title: 'Open Cases by Priority', onTap: () => go('cases'), child: BarList(data: {for (final p in const ['Urgent', 'High', 'Normal', 'Low']) p: open.where((c) => c['priority'] == p).length})),
+          const SizedBox(height: 16),
+          DashboardCard(title: 'Customer Satisfaction', hint: '${rated.length} answers', child: BarList(data: {for (final l in const ['Satisfied', 'Neutral', 'Unhappy']) l: rated.where((c) => c['satisfaction'] == l).length})),
+        ]),
+      ),
     ]);
   }
 }

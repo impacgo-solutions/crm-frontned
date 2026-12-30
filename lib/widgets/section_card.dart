@@ -98,7 +98,8 @@ class CardHeader extends StatelessWidget {
       constraints: const BoxConstraints(minHeight: 52),
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
       decoration: BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.border))),
-      child: Row(
+      // The hint is capped at 45% of the row so the title keeps the rest and the hint sits at the right edge.
+      child: LayoutBuilder(builder: (context, c) => Row(
         children: [
           Expanded(
             child: Text(
@@ -112,11 +113,13 @@ class CardHeader extends StatelessWidget {
             ),
           ),
           if (hint != null)
-            Flexible(
+            ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: c.maxWidth * 0.45),
               child: Padding(
                 padding: const EdgeInsets.only(left: 12),
                 child: Text(
                   hint!,
+                  maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   textAlign: TextAlign.right,
                   style: TextStyle(fontSize: 13, color: AppColors.textFaint),
@@ -130,7 +133,7 @@ class CardHeader extends StatelessWidget {
               child: Icon(Icons.chevron_right_rounded, size: 20, color: AppColors.textFaint),
             ),
         ],
-      ),
+      )),
     );
     if (onTap == null) return header;
     return InkWell(

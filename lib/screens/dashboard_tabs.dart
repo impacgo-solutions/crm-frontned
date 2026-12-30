@@ -30,15 +30,15 @@ class PerformanceTab extends ConsumerWidget {
     final won = opps.where((o) => o['stage'] == 'Won');
     final closed = opps.where((o) => !isOpenDeal(o)).length;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      const PageHeader(title: 'Sales Performance', subtitle: 'You and your team'),
+      const PageHeader(title: 'Sales Performance', subtitle: 'You and Your Team'),
       ResponsiveGrid(columns: 4, collapsedColumns: 2, collapseBreakpoint: kTabletBreakpoint, children: [
-        StatCard(icon: Icons.person_outline, iconBg: AppColors.blue50, iconFg: AppColors.blue600, value: moneyShort(_sum(mine.where((o) => o['stage'] == 'Won'))), label: 'My won revenue'),
-        StatCard(icon: Icons.stacked_line_chart, iconBg: AppColors.purpleBg, iconFg: AppColors.purple, value: moneyShort(_sum(mine.where(isOpenDeal))), label: 'My open pipeline'),
-        StatCard(icon: Icons.percent, iconBg: AppColors.greenBg, iconFg: AppColors.green, value: closed == 0 ? '—' : '${(won.length * 100 / closed).round()}%', label: 'Team win rate'),
-        StatCard(icon: Icons.price_check, iconBg: AppColors.amberBg, iconFg: AppColors.amber, value: won.isEmpty ? '—' : moneyShort(_sum(won) / won.length), label: 'Average deal won'),
+        StatCard(icon: Icons.person_outline, iconBg: AppColors.blue50, iconFg: AppColors.blue600, value: moneyShort(_sum(mine.where((o) => o['stage'] == 'Won'))), label: 'My Won Revenue'),
+        StatCard(icon: Icons.stacked_line_chart, iconBg: AppColors.purpleBg, iconFg: AppColors.purple, value: moneyShort(_sum(mine.where(isOpenDeal))), label: 'My Open Deals'),
+        StatCard(icon: Icons.percent, iconBg: AppColors.greenBg, iconFg: AppColors.green, value: closed == 0 ? '—' : '${(won.length * 100 / closed).round()}%', label: 'Team Win Rate'),
+        StatCard(icon: Icons.price_check, iconBg: AppColors.amberBg, iconFg: AppColors.amber, value: won.isEmpty ? '—' : moneyShort(_sum(won) / won.length), label: 'Average Deal Won'),
       ]),
       const SizedBox(height: 16),
-      const EmbeddedPage(child: TargetsBoard(title: 'Targets and performance')),
+      const EmbeddedPage(child: TargetsBoard(title: 'Targets and Performance')),
     ]);
   }
 }
@@ -57,7 +57,7 @@ class ForecastTab extends ConsumerWidget {
           return d != null && d.year == m.year && d.month == m.month;
         });
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      const PageHeader(title: 'Revenue Forecast', subtitle: 'Open deals by expected close month'),
+      const PageHeader(title: 'Revenue Forecast', subtitle: 'Open Deals by Expected Close Month'),
       const HelpBanner(id: 'forecast', text: 'Commit counts deals in Negotiation. Weighted multiplies each amount by its stage probability. Best case is every open deal.'),
       SectionCard(
         child: LayoutBuilder(
@@ -84,7 +84,7 @@ class ForecastTab extends ConsumerWidget {
         ),
       ))),
       const SizedBox(height: 16),
-      SectionCard(title: 'Weighted forecast by month', child: BarList(data: {for (final m in months) DateFormat('MMM yy').format(m): weighted(inMonth(m))}, format: moneyShort)),
+      SectionCard(title: 'Expected Revenue by Month', child: BarList(data: {for (final m in months) DateFormat('MMM yy').format(m): weighted(inMonth(m))}, format: moneyShort)),
     ]);
   }
 }

@@ -113,11 +113,11 @@ class _ReportBuilderState extends ConsumerState<ReportBuilder> {
                     ]),
             ),
           ),
-          SizedBox(width: w, child: SectionCard(title: 'Sales by month (won)', child: BarList(data: salesByMonth(ref.watch(recordsProvider('opportunities'))), format: moneyShort))),
+          SizedBox(width: w, child: SectionCard(title: 'Won Sales by Month', child: BarList(data: salesByMonth(ref.watch(recordsProvider('opportunities'))), format: moneyShort))),
           SizedBox(
             width: w,
             child: SectionCard(
-              title: 'Campaign revenue',
+              title: 'Campaign Revenue',
               child: BarList(data: {for (final r in ref.watch(recordsProvider('campaigns'))) '${r['name']}': (r['revenue'] as num?) ?? 0}, format: moneyShort),
             ),
           ),

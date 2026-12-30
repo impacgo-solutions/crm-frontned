@@ -121,7 +121,7 @@ class SequenceCard extends ConsumerWidget {
     if (active == null) {
       final last = past.isEmpty ? null : past.first;
       return SectionCard(
-        title: 'Follow-up sequence',
+        title: 'Follow-up Sequence',
         action: !write ? null : TextButton.icon(onPressed: () => startSequence(context, ref, module, record), icon: const Icon(Icons.playlist_play, size: 18), label: const Text('Start sequence')),
         child: Text(
           last == null ? 'Not in a sequence. Start one to plan the next few calls and emails in one go.' : '"${seqOf(last)?['name'] ?? 'Sequence'}" ${last['status'] == 'Completed' ? 'finished' : 'stopped (${last['stopReason'] ?? 'by hand'})'}.',
@@ -134,7 +134,7 @@ class SequenceCard extends ConsumerWidget {
     final at = ((active['step'] as num?) ?? 0).toInt();
     final next = ref.watch(recordsProvider('tasks')).where((t) => t['enrollmentId'] == active['id'] && (t['status'] == 'Not Started' || t['status'] == 'Started')).firstOrNull;
     return SectionCard(
-      title: 'Follow-up sequence',
+      title: 'Follow-up Sequence',
       hint: '${seq?['name'] ?? ''} · step ${at + 1} of ${steps.length}',
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         if (seq != null) stepChips(seq, current: at),

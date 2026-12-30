@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/theme/app_colors.dart';
+import '../data/catalog.dart';
 import '../data/insights.dart';
 import '../models/module.dart';
 import '../riverpod/providers.dart';
@@ -11,7 +12,9 @@ import '../widgets/section_card.dart';
 import '../widgets/status_badge.dart';
 import '../widgets/toast/toast_service.dart';
 import '../data/rules.dart';
+import 'audit.dart';
 import 'common.dart';
+import 'deal_products.dart';
 import 'record_form.dart';
 import 'stage_change.dart';
 
@@ -23,25 +26,20 @@ class HistoryCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final rows = ref.watch(recordsProvider('history')).where((h) => h['parent'] == id).toList();
-    String show(Object? field, Object? v) {
-      if (v == null || v == '') return '—';
-      if (field == 'ownerId') return titleOf(ref, 'users', v);
-      if (v is DateTime) return dateFmt.format(v);
-      if (field == 'amount') return money(v as num);
-      return '$v';
-    }
-
+    final shown = rows.take(8).toList();
     return SectionCard(
       title: 'History',
+      hint: rows.isEmpty ? null : '${rows.length} ${rows.length == 1 ? 'change' : 'changes'}',
+      action: rows.length > shown.length ? TextButton(onPressed: () => ref.read(routeProvider.notifier).go('admin/auditLog'), child: const Text('See all')) : null,
       child: rows.isEmpty
-          ? Text('No changes yet. Stage, owner, amount and date edits are listed here.', style: TextStyle(color: AppColors.textFaint))
+          ? Text('No changes yet. Every edit is listed here: what changed, from what, by whom and when.', style: TextStyle(color: AppColors.textFaint))
           : Column(children: [
-              for (final h in rows)
+              for (final h in shown)
                 ListTile(
                   dense: true,
                   contentPadding: EdgeInsets.zero,
-                  title: Text('${h['label']}: ${show(h['field'], h['from'])} → ${show(h['field'], h['to'])}'),
-                  subtitle: Text(dateTimeFmt.format(h['date'] as DateTime)),
+                  title: Text(changeText(ref, h)),
+                  subtitle: Text('${h['by'] == null ? '' : '${titleOf(ref, 'users', h['by'])} · '}${dateTimeFmt.format(h['date'] as DateTime)}'),
                 ),
             ]),
     );
@@ -65,6 +63,10 @@ class DealPanel extends ConsumerWidget {
     final (health, color, reasons) = dealHealth(deal, rotDays: ref.watch(rotDaysOfProvider)(deal));
     final service = ref.read(erpServiceProvider);
     final store = ref.read(erpProvider.notifier);
+    final role = ref.watch(roleProvider);
+    final items = itemsOf(deal);
+    final (discount, _) = discountState(deal, ref.watch(recordsProvider('approvals')), ref.watch(approvalLimitProvider));
+    final blocked = discount == DiscountState.needsApproval || discount == DiscountState.pending || discount == DiscountState.rejected;
 
     Future<void> run(String done, Future<void> Function() action) async {
       try {
@@ -75,15 +77,27 @@ class DealPanel extends ConsumerWidget {
       }
     }
 
+    Future<void> createQuote() => run('Quotation created in Chain.', () async {
+          // The quotation carries the products, so Chain does not need them typed in again.
+          store.add('quotations', {...await service.createQuotation(deal), if (items.isNotEmpty) 'items': items, if (items.isNotEmpty) 'total': totalsOf(items).total.round()});
+          if (deal['stage'] == 'Prospecting') {
+            await ref.read(crmStoreProvider.notifier).save('opportunities', {...deal, 'stage': 'Proposal Sent', 'probability': 50});
+          }
+        });
+
     (String, VoidCallback)? next;
+    String? waiting;
     if (deal['stage'] != 'Lost') {
-      if (quote == null) {
-        next = ('Create quotation', () => run('Quotation created in Chain.', () async {
-              store.add('quotations', await service.createQuotation(deal));
-              if (deal['stage'] == 'Prospecting') {
-                await ref.read(crmStoreProvider.notifier).save('opportunities', {...deal, 'stage': 'Proposal Sent', 'probability': 50});
-              }
-            }));
+      if (quote == null && blocked && role.delete) {
+        next = ('Approve discount and create quotation', () async {
+          if (await requestApproval(context, ref, deal) != null) await createQuote();
+        });
+      } else if (quote == null && blocked && discount == DiscountState.pending) {
+        waiting = 'The quotation waits for the discount approval.';
+      } else if (quote == null && blocked) {
+        next = ('Ask for discount approval', () => requestApproval(context, ref, deal));
+      } else if (quote == null) {
+        next = ('Create quotation', createQuote);
       } else if (order == null) {
         next = ('Convert to sales order', () => winDeal(context, ref, deal, ask: false));
       } else if (invoice == null) {
@@ -123,7 +137,7 @@ class DealPanel extends ConsumerWidget {
         const SizedBox(height: 16),
       ],
       SectionCard(
-        title: 'Customer journey',
+        title: 'Customer Journey',
         hint: 'Each module keeps the records it owns (demo data)',
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Wrap(spacing: 10, runSpacing: 10, children: [
@@ -149,7 +163,8 @@ class DealPanel extends ConsumerWidget {
           ]),
           const SizedBox(height: 12),
           Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
-            if (next != null && ref.watch(roleProvider).write) ElevatedButton(onPressed: next.$2, child: Text(next.$1)),
+            if (next != null && role.write) ElevatedButton(onPressed: next.$2, child: Text(next.$1)),
+            if (waiting != null) Text(waiting, style: const TextStyle(fontSize: 13, color: AppColors.amber)),
             TextButton(
               onPressed: () => showRecordForm(context, 'cases', initial: {'accountId': deal['accountId'], 'contactId': deal['contactId'], 'status': 'New'}),
               child: Text('Raise service case ($cases for this company)'),

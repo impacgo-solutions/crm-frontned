@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../data/modules.dart';
 import '../screens/account_360.dart';
 import '../screens/admin.dart';
+import '../screens/approvals.dart';
 import '../screens/analytics.dart';
 import '../screens/calendar.dart';
 import '../screens/dashboard.dart';
@@ -13,6 +14,7 @@ import '../screens/list_screen.dart';
 import '../screens/notifications.dart';
 import '../screens/quick_create.dart';
 import '../screens/record_detail.dart';
+import '../screens/report_center.dart';
 import '../screens/reports.dart';
 import '../screens/sla.dart';
 import '../widgets/empty_state.dart';
@@ -43,6 +45,8 @@ Widget screenFor(List<String> route) {
     'lostDeals' => const LostReport(),
     'acquisition' => const AcquisitionReport(),
     'reports' => const ReportBuilder(),
+    'report' => reportScreenFor(id),
+    'approvals' when id == null => const ApprovalsScreen(),
     'admin' => AdminScreen(key: ValueKey('admin/$id'), tab: id),
     // An admin screen's own address opens Administration on that tab.
     _ when id == null && adminTabKeys.contains(root) => AdminScreen(key: ValueKey('admin/$root'), tab: root),

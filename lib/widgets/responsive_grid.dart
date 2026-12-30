@@ -17,6 +17,15 @@ class ResponsiveGrid extends StatelessWidget {
   /// (one huge card per row pushed all real content off-screen).
   final int? phoneColumns;
 
+  /// Cards in the same row are stretched to the tallest one (for grids of
+  /// cards, so the bottom edges line up). Off for form-field grids.
+  final bool equalHeight;
+
+  /// Auto-fit: as many columns (up to [columns]) as fit with each cell at
+  /// least this wide; the rest wraps to the next row, balanced (6 cards that
+  /// don't fit in one row become 3 + 3, not 5 + 1).
+  final double? minItemWidth;
+
   const ResponsiveGrid({
     super.key,
     required this.columns,
@@ -25,6 +34,8 @@ class ResponsiveGrid extends StatelessWidget {
     this.spacing = 16,
     this.collapseBreakpoint = kGridCollapseWide,
     this.phoneColumns,
+    this.equalHeight = false,
+    this.minItemWidth,
   });
 
   @override
@@ -36,12 +47,21 @@ class ResponsiveGrid extends StatelessWidget {
         // needed a `collapsedColumns` in the desktop-only source, so without
         // this floor a 2-3 column grid squeezes cells down to near-nothing
         // on a real phone and overflows every time.
+        // A grid made only of stat cards auto-fits and equalises heights by default.
+        final allStat = children.length > 1 && children.every((c) => c is StatCard);
+        final minW = minItemWidth ?? (allStat ? 224.0 : null);
+        final stretch = equalHeight || allStat;
         int cols;
         final phone = constraints.maxWidth < kPhoneBreakpoint;
         final gap = phone ? (spacing > 10 ? 10.0 : spacing) : spacing;
         if (phone) {
           cols = phoneColumns ??
               (children.length > 1 && children.every((c) => c is StatCard) ? 2 : 1);
+        } else if (minW != null) {
+          final fit = ((constraints.maxWidth + gap) / (minW + gap)).floor().clamp(1, columns);
+          final n = children.isEmpty ? 1 : children.length;
+          final rows = (n / fit).ceil();
+          cols = (n / rows).ceil();
         } else if (constraints.maxWidth < collapseBreakpoint) {
           cols = collapsedColumns ?? columns;
         } else {
@@ -52,6 +72,30 @@ class ResponsiveGrid extends StatelessWidget {
         final itemWidth =
             (constraints.maxWidth - gap * (effectiveCols - 1)) /
             effectiveCols;
+        if (stretch && children.every((c) => c is! ResponsiveGridRow)) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (var i = 0; i < children.length; i += effectiveCols) ...[
+                if (i > 0) SizedBox(height: gap),
+                IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (var j = 0; j < effectiveCols; j++) ...[
+                        if (j > 0) SizedBox(width: gap),
+                        SizedBox(
+                          width: itemWidth,
+                          child: i + j < children.length ? children[i + j] : const SizedBox.shrink(),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+            ],
+          );
+        }
         return Wrap(
           spacing: gap,
           runSpacing: gap,

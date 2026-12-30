@@ -197,7 +197,146 @@ Map<String, List<Rec>> buildMockData() {
     return {'name': '${rec['name']} ${k.$2}', 'path': '${k.$1}/${rec['id']}', 'date': at(-5, 0), 'read': i > 3};
   });
   _addPlaybooks(db, today);
+  _addCatalog(db, today);
   return db;
+}
+
+/// Products, price lists, territories, consent, products on deals, discount approvals and report schedules. Its own
+/// random numbers, so the records above stay exactly as they were.
+void _addCatalog(Map<String, List<Rec>> db, DateTime today) {
+  final r = Random(11);
+  DateTime ago(int days, [int hour = 10]) => DateTime(today.year, today.month, today.day - days, hour);
+
+  const catalog = [
+    // name, code, category, unit, price, GST, HSN/SAC
+    ('Impacgo HRMS licence', 'HRMS-USR', 'Software licence', 'User per year', 6000, '18%', '997331'),
+    ('Impacgo ERP Cloud', 'ERP-CLD', 'Subscription', 'User per month', 1500, '18%', '998315'),
+    ('Analytics add-on', 'ANL-ADD', 'Subscription', 'User per month', 500, '18%', '998315'),
+    ('Field sales app', 'FLD-APP', 'Subscription', 'User per month', 400, '18%', '998315'),
+    ('Implementation services', 'SRV-IMP', 'Implementation', 'Day', 25000, '18%', '998314'),
+    ('Data migration', 'SRV-MIG', 'Implementation', 'Each', 75000, '18%', '998314'),
+    ('On-site training', 'TRN-ONS', 'Training', 'Day', 20000, '18%', '999293'),
+    ('Online training', 'TRN-ONL', 'Training', 'Hour', 2500, '18%', '999293'),
+    ('Premium support', 'SUP-PRM', 'Support', 'Year', 150000, '18%', '998713'),
+    ('Standard support', 'SUP-STD', 'Support', 'Year', 50000, '18%', '998713'),
+    ('Biometric attendance device', 'HW-BIO', 'Hardware', 'Each', 18000, '18%', '847150'),
+    ('Legacy desktop licence', 'LEG-DSK', 'Software licence', 'Each', 12000, '18%', '997331'),
+  ];
+  db['products'] = [
+    for (final (i, (name, code, category, unit, price, tax, hsn)) in catalog.indexed)
+      {'id': 'products-${i + 1}', 'createdAt': ago(200 - i), 'name': name, 'code': code, 'category': category, 'unit': unit, 'price': price, 'tax': tax, 'hsn': hsn, 'active': i != 11},
+  ];
+  db['priceLists'] = [
+    for (final (i, (name, adj, type, active)) in const [
+      ('Standard price list', 0, 'All', true),
+      ('Partner price list', -15, 'Partner', true),
+      ('Reseller price list', -20, 'Reseller', true),
+      ('Annual prepay offer', -5, 'All', true),
+    ].indexed)
+      {'id': 'priceLists-${i + 1}', 'createdAt': ago(180 - i), 'name': name, 'adjustment': adj, 'appliesTo': type, 'active': active},
+  ];
+
+  const regions = [
+    ('South India', 'Hyderabad, Bengaluru, Chennai', 'users-6'),
+    ('West India', 'Mumbai, Pune', 'users-7'),
+    ('North India', 'Delhi', 'users-5'),
+    ('Middle East', 'Dubai', 'users-2'),
+    ('Asia Pacific and Europe', 'Singapore, London', 'users-1'),
+  ];
+  db['territories'] = [
+    for (final (i, (name, cities, owner)) in regions.indexed)
+      {'id': 'territories-${i + 1}', 'createdAt': ago(240), 'name': name, 'cities': cities, 'ownerId': owner, 'active': true},
+  ];
+  String? territoryOf(Object? city) =>
+      db['territories']!.where((t) => '${t['cities']}'.split(',').map((c) => c.trim().toLowerCase()).contains('$city'.toLowerCase())).firstOrNull?['id'] as String?;
+  for (final m in const ['accounts', 'leads']) {
+    db[m] = [for (final x in db[m]!) {...x, 'territoryId': territoryOf(x['city'])}];
+  }
+
+  for (final m in const ['contacts', 'leads']) {
+    db[m] = [
+      for (final x in db[m]!)
+        () {
+          final email = r.nextInt(10) < 8, whatsapp = r.nextInt(10) < 6;
+          final at = x['createdAt'] as DateTime;
+          return {
+            ...x, 'emailOptIn': email, 'whatsappOptIn': whatsapp,
+            if (email || whatsapp) 'consentDate': DateTime(at.year, at.month, at.day),
+            if (email || whatsapp) 'consentSource': x['source'] == 'Web Site' ? 'Web form' : consentSources[r.nextInt(consentSources.length)],
+          };
+        }(),
+    ];
+  }
+
+  // Products on deals: every won deal and every other open one. The lines add up to the deal amount exactly.
+  Rec product(String id) => db['products']!.firstWhere((p) => p['id'] == id);
+  Rec line(String productId, num qty, {num? price, num discount = 0}) {
+    final p = product(productId);
+    return {'productId': productId, 'name': p['name'], 'qty': qty, 'price': price ?? p['price'], 'discount': discount, 'tax': p['tax']};
+  }
+  const mainFor = {
+    'ERP rollout': 'products-2', 'Licence renewal': 'products-1', 'Support contract': 'products-9', 'Analytics add-on': 'products-3',
+    'Cloud migration': 'products-6', 'HR suite': 'products-1', 'Field app': 'products-4',
+  };
+  int gcd(int a, int b) => b == 0 ? a : gcd(b, a % b);
+  List<Rec> linesFor(Rec o) {
+    final amount = (o['amount'] as num).toInt();
+    final main = mainFor.entries.firstWhere((e) => '${o['name']}'.endsWith(e.key)).value;
+    final price = (product(main)['price'] as num).toInt();
+    final step = 25000 ~/ gcd(price, 25000);
+    final blocks = (amount * 0.6) ~/ (step * price);
+    final qty = step * (blocks < 1 ? 1 : blocks);
+    if (qty * price > amount) return [line('products-5', amount ~/ 25000)];
+    final rest = amount - qty * price;
+    return [line(main, qty), if (rest > 0) line('products-5', rest ~/ 25000)];
+  }
+  final deals = db['opportunities']!;
+  final open = [for (final o in deals) if (o['stage'] != 'Won' && o['stage'] != 'Lost') o['id']];
+  final withLines = {for (final o in deals) if (o['stage'] == 'Won' || open.indexOf(o['id']) % 2 == 0) o['id']};
+  // Two deals by other salespeople wait for a 20% discount; one was approved and one turned down.
+  final others = [for (final o in deals) if (open.contains(o['id']) && o['ownerId'] != 'users-1' && withLines.contains(o['id'])) o];
+  final pending = others.take(2).map((o) => o['id']).toSet();
+  final approved = others.skip(2).take(1).map((o) => o['id']).toSet();
+  final rejected = others.skip(3).take(1).map((o) => o['id']).toSet();
+  db['opportunities'] = [
+    for (final o in deals)
+      if (!withLines.contains(o['id']))
+        o
+      else if (pending.contains(o['id']) || approved.contains(o['id']))
+        // 20% off a special price: the deal amount is what is left after the discount.
+        {...o, 'priceListId': 'priceLists-1', 'items': [line(mainFor.entries.firstWhere((e) => '${o['name']}'.endsWith(e.key)).value, 1, price: (o['amount'] as num) * 1.25, discount: 20)]}
+      else
+        {...o, 'priceListId': 'priceLists-1', 'items': linesFor(o)},
+  ];
+  Rec deal(Object? id) => db['opportunities']!.firstWhere((o) => o['id'] == id);
+  var n = 0;
+  Rec request(Object? id, String status, num discount, String reason, {String? comment, int daysAgo = 1}) {
+    final o = deal(id);
+    return {
+      'id': 'approvals-${++n}', 'createdAt': ago(daysAgo, 11), 'name': '$discount% discount on ${o['name']}', 'opportunityId': id, 'discount': discount,
+      'amount': o['amount'], 'requestedBy': o['ownerId'], 'approverId': 'users-1', 'status': status, 'reason': reason,
+      if (status != 'Pending') 'decidedAt': ago(daysAgo - 1, 15),
+      'comment': ?comment,
+    };
+  }
+  db['approvals'] = [
+    for (final id in pending) request(id, 'Pending', 20, 'Competitor quoted lower; customer will sign this month at this price.', daysAgo: 1 + n),
+    for (final id in approved) request(id, 'Approved', 20, 'Three-year commitment and a reference case study.', comment: 'Approved for the three-year term.', daysAgo: 6),
+    for (final id in rejected) request(id, 'Rejected', 30, 'Customer asked for a bigger discount.', comment: 'Too deep for this deal size; offer up to 15%.', daysAgo: 9),
+  ];
+
+  final monday = today.subtract(Duration(days: today.weekday - 1));
+  db['reportSchedules'] = [
+    {
+      'id': 'reportSchedules-1', 'createdAt': ago(60), 'name': 'Sales Pipeline Report', 'reportId': 'pipeline', 'frequency': 'Weekly', 'day': 'Monday', 'time': '09:00',
+      'period': 'This Month', 'recipients': 'Aarav Sharma, Kabir Nair', 'active': true, 'lastSent': DateTime(monday.year, monday.month, monday.day, 9), 'ownerId': 'users-1',
+    },
+    {
+      'id': 'reportSchedules-2', 'createdAt': ago(90), 'name': 'Won Deals Report', 'reportId': 'won', 'frequency': 'Monthly', 'day': '1st', 'time': '09:30',
+      'period': 'Last Month', 'recipients': 'Aarav Sharma', 'active': true, 'lastSent': DateTime(today.year, today.month, 1, 9, 30), 'ownerId': 'users-1',
+    },
+  ];
+  db['recycleBin'] = [];
 }
 
 /// Targets, SLA timings and sequences. Drawn from their own seed, so every record above stays as it was.

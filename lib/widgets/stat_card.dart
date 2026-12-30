@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../core/theme/app_colors.dart';
 import '../core/theme/breakpoints.dart';
+import 'illustration_badge.dart';
 import 'section_card.dart';
 
 /// Meaning of a stat card's trend chip -- its colour follows the meaning,
@@ -32,6 +33,9 @@ class StatCard extends StatelessWidget {
   /// `drillDown`). Null = not clickable (no destination / no access).
   final VoidCallback? onTap;
 
+  /// Name of the drawn illustration for this metric (see IllustrationBadge); null = picked from [icon].
+  final String? art;
+
   const StatCard({
     super.key,
     required this.icon,
@@ -43,9 +47,21 @@ class StatCard extends StatelessWidget {
     this.trendUp = true,
     this.tone,
     this.onTap,
+    this.art,
   });
 
-  StatTone get _tone => tone ?? (trendUp ? StatTone.good : StatTone.bad);
+  StatTone get _tone {
+    final t = tone ?? (trendUp ? StatTone.good : StatTone.bad);
+    // A warning or problem chip on a zero ("0% attendance") is calm grey: nothing needs attention, so red and amber keep their meaning.
+    if ((t == StatTone.warning || t == StatTone.bad) && isZeroFigure(value)) return StatTone.neutral;
+    return t;
+  }
+
+  /// True for a figure that is zero: "0", "₹0", "0%", "0 / 0" (not "—" or text without digits).
+  static bool isZeroFigure(String v) {
+    final digits = v.replaceAll(RegExp(r'[^0-9]'), '');
+    return digits.isNotEmpty && RegExp(r'^0+$').hasMatch(digits);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -60,86 +76,68 @@ class StatCard extends StatelessWidget {
     };
 
     final chip = Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-      decoration: BoxDecoration(color: chipBg, borderRadius: BorderRadius.circular(999)),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+      // a long label wraps to a second line instead of being cut ("Needs ac…" on a phone)
+      decoration: BoxDecoration(color: chipBg, borderRadius: BorderRadius.circular(12)),
       child: Text(
         trend ?? '',
         overflow: TextOverflow.ellipsis,
-        maxLines: 1,
-        style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: chipFg),
+        maxLines: 2,
+        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: chipFg),
       ),
     );
 
-    final content = Column(
+    final badge = IllustrationBadge(icon: icon, color: iconFg, art: art, size: compact ? 46 : 60);
+    final text = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Row(
-          children: [
-            Container(
-              width: compact ? 26 : 28,
-              height: compact ? 26 : 28,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(color: iconBg, borderRadius: BorderRadius.circular(8)),
-              child: Icon(icon, size: compact ? 15 : 16, color: iconFg),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: compact ? 12.5 : 13,
-                  fontWeight: FontWeight.w500,
-                  color: AppColors.textSoft,
-                ),
-              ),
-            ),
-          ],
+        Text(
+          label,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(fontSize: compact ? 13 : 14, fontWeight: FontWeight.w500, color: AppColors.textSoft),
         ),
-        SizedBox(height: compact ? 8 : 10),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            // Large values (e.g. ₹1,23,45,678) shrink to fit the card
-            // instead of overflowing it.
-            Flexible(
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  value,
-                  maxLines: 1,
-                  style: TextStyle(
-                    fontSize: compact ? 20 : 24,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: -0.4,
-                    height: 1.15,
-                    color: AppColors.text,
-                  ),
-                ),
-              ),
+        const SizedBox(height: 4),
+        // Large values (e.g. ₹1,23,45,678) shrink to fit the card.
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(
+            value,
+            maxLines: 1,
+            style: TextStyle(
+              fontSize: compact ? 22 : 28,
+              fontWeight: FontWeight.w800,
+              letterSpacing: -0.6,
+              height: 1.15,
+              color: AppColors.text,
             ),
-            if (trend != null && !compact) ...[
-              const SizedBox(width: 8),
-              Flexible(child: chip),
-            ],
-          ],
+          ),
         ),
-        // Phones (two cards per row): the chip gets its own line so it is
-        // never cut off beside the figure.
-        if (trend != null && compact) ...[
+        if (trend != null) ...[
           const SizedBox(height: 6),
-          chip,
+          Align(alignment: Alignment.centerLeft, child: chip),
         ],
+      ],
+    );
+    final content = Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        badge,
+        SizedBox(width: compact ? 10 : 14),
+        if (!compact) ...[
+          Container(width: 1, height: 54, color: AppColors.border),
+          const SizedBox(width: 14),
+        ],
+        Expanded(child: text),
       ],
     );
 
     return AppCard(
       onTap: onTap,
       semanticLabel: onTap == null ? null : 'View $label',
-      padding: compact ? const EdgeInsets.fromLTRB(12, 12, 12, 12) : const EdgeInsets.fromLTRB(16, 14, 16, 14),
+      padding: compact ? const EdgeInsets.fromLTRB(12, 12, 12, 12) : const EdgeInsets.fromLTRB(18, 16, 18, 16),
       child: content,
     );
   }

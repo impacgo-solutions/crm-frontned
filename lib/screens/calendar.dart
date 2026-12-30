@@ -212,7 +212,7 @@ class _MyWorkScreenState extends ConsumerState<MyWorkScreen> {
         ]);
 
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      PageHeader(title: team ? 'Team work' : 'My work', subtitle: team ? 'Everything your team has to do, oldest first' : 'Tasks, follow-ups, calls, meetings and deal next steps in one list', actions: [
+      PageHeader(title: team ? 'Team Work' : 'My Work', subtitle: team ? 'Everything your team has to do, oldest first' : 'Tasks, follow-ups, calls, meetings and deal next steps in one list', actions: [
         if (manager)
           AppSegmented<bool>(
             options: const [false, true],

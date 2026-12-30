@@ -63,7 +63,7 @@ def convert(page):
     button(page, 'Convert lead')
     text(page, 'Lead converted')
     text(page, 'Testlead Labs - New deal')
-    text(page, 'Customer journey')
+    text(page, 'Customer Journey')
     page.screenshot(path=OUT / 'flow-converted.png')
 
 
@@ -201,11 +201,14 @@ def simple_ux(page):
     # Home starts with what to do; the charts wait under one button.
     go(page, 'dashboard')
     text(page, 'My Day')
-    expect(page.get_by_text('Pipeline by stage')).to_have_count(0)
-    button(page, re.compile(r'^Show charts and lists'))
-    text(page, 'Pipeline by stage')
-    button(page, 'Hide charts and lists')
-    expect(page.get_by_text('Pipeline by stage')).to_have_count(0)
+    # HRMS-style Home: greeting card, figures, My Day beside the target, two charts and Quick Access; the rest under More.
+    text(page, 'Pipeline by Stage')
+    text(page, 'Quick Access')
+    expect(page.get_by_text('Leads by Source')).to_have_count(0)
+    button(page, re.compile(r'^More charts and lists'))
+    text(page, 'Leads by Source')
+    button(page, 'Hide more charts and lists')
+    expect(page.get_by_text('Leads by Source')).to_have_count(0)
     # One overdue count: the My work badge, its Overdue filter and Home (on Mine) agree.
     go(page, 'activities')
     page.wait_for_timeout(800)
@@ -215,12 +218,12 @@ def simple_ux(page):
     go(page, 'dashboard')
     button(page, 'Mine')
     page.wait_for_timeout(600)
-    card = page.get_by_text('Overdue work').first.inner_text()
-    assert re.search(rf'Overdue work\s+{n}\s', card), f'Home says {card!r}, My work says {n}'
+    card = page.get_by_text('Overdue Work').first.inner_text()
+    assert re.search(rf'Overdue Work\s+{n}\s', card), f'Home says {card!r}, My work says {n}'
     button(page, 'Team')
     # Customer Service has three tabs; the old addresses still open.
     go(page, 'cases')
-    text(page, 'Service desk')
+    text(page, 'Service Desk')
     expect(page.get_by_role('tab', name='Service requests')).to_have_count(0)
     expect(page.get_by_text('Service requests', exact=True)).to_have_count(0)
     go(page, 'serviceRequests')
@@ -246,7 +249,7 @@ def simple_ux(page):
 def sales_targets(page):
     # Managers set monthly targets per person; Home shows how far along they are.
     go(page, 'people')
-    text(page, 'Salespeople and targets')
+    text(page, 'Salespeople and Targets')
     button(page, 'Edit targets for Diya Patel')
     fill(page, 'Revenue won per month (₹) *', '500000')
     fill(page, 'Calls and meetings per month *', '12')
@@ -257,17 +260,17 @@ def sales_targets(page):
     text(page, 'won this quarter')
     button(page, 'Month')
     go(page, 'dashboard')
-    text(page, 'Team target, this month')
+    text(page, 'Team Target — This Month')
     page.screenshot(path=OUT / 'new-targets.png')
 
 
 def case_sla(page):
     # Every open case shows its clock; replying is the first response, closing asks for the resolution and a survey.
     go(page, 'serviceDesk')
-    text(page, 'Pick these up first')
-    text(page, 'SLA met, last 30 days')
+    text(page, 'Pick These Up First')
+    text(page, 'SLA Met')
     go(page, 'cases/cases-6')
-    text(page, 'Service level')
+    text(page, 'Service Level')
     text(page, 'Normal: reply within 4h')
     button(page, 'Reply to customer')
     text(page, 'Compose email')
@@ -330,6 +333,98 @@ def reports(page):
     with page.expect_download() as d:
         button(page, 'Export CSV')
     assert d.value.suggested_filename.endswith('.csv')
+
+
+def report_gallery(page):
+    # HRMS-style Reports & Analytics: gallery -> Generate -> filters, compare, drill-down, export.
+    go(page, 'report')
+    text(page, 'Reports & Analytics')
+    text(page, 'Case & SLA Report')
+    page.get_by_role('button', name='Open Sales Pipeline Report').first.click()
+    page.wait_for_timeout(900)
+    assert page.url.endswith('#/report/pipeline'), page.url
+    text(page, 'Value by Stage')
+    page.get_by_role('checkbox', name='Compare to previous period').click()
+    page.wait_for_timeout(500)
+    text(page, 'Prev:')
+    page.get_by_role('progressbar', name=re.compile('^Negotiation')).first.click()
+    page.wait_for_timeout(500)
+    text(page, 'Stage: Negotiation')
+    with page.expect_download() as d:
+        button(page, 'Export CSV')
+    assert d.value.suggested_filename == 'pipeline_report.csv', d.value.suggested_filename
+    page.screenshot(path=OUT / 'flow-report.png', full_page=True)
+    go(page, 'report/activities')
+    text(page, 'Activities by Salesperson')
+
+
+def crm_basics(page):
+    # Discount approval: a manager approves the salesperson's waiting request.
+    go(page, 'approvals')
+    text(page, 'Waiting for a Decision')
+    page.get_by_role('button', name='Approve', exact=True).first.click()
+    page.wait_for_timeout(500)
+    page.get_by_role('button', name='Approve', exact=True).last.click()
+    text(page, 'can send the quotation now')
+    # Products on a deal: the amount follows the lines, and the quotation is ready to print.
+    go(page, 'opportunities/opportunities-2')
+    text(page, 'Products and Quotation')
+    text(page, 'discount approved by')
+    button(page, 'Add product')
+    page.get_by_role('button', name='Product *').click()
+    page.wait_for_timeout(500)
+    page.get_by_role('menuitem', name=re.compile('^Online training')).click()
+    page.wait_for_timeout(400)
+    fill(page, 'Quantity *', '4')
+    page.get_by_role('button', name='Add', exact=True).click()
+    text(page, 'Online training added')
+    text(page, 'Deal amount is now')
+    button(page, 'Preview quotation')
+    text(page, 'QUOTATION')
+    button(page, 'Close')
+    page.screenshot(path=OUT / 'flow-products.png', full_page=True)
+    # A salesperson raises a discount above the limit: the quotation waits for a manager.
+    pick_role(page, 'Sales Executive')
+    go(page, 'opportunities/opportunities-2')
+    page.get_by_role('button', name='Edit Online training').click()
+    page.wait_for_timeout(500)
+    fill(page, 'Discount', '25')
+    page.get_by_role('button', name='Save', exact=True).last.click()
+    text(page, 'above the 10% limit')
+    button(page, 'Ask for approval')
+    fill(page, 'Why is this discount needed? *', 'Customer is comparing with a competitor')
+    button(page, 'Send request')
+    text(page, 'Request sent to')
+    text(page, 'The quotation waits for the discount approval')
+    pick_role(page, 'Sales Manager')
+    # The Audit Log has the approval and the product change, with who made them.
+    go(page, 'admin/auditLog')
+    text(page, 'Status: Pending → Approved')
+    text(page, 'Products:')
+    # A deleted record waits in the Recycle Bin and comes back.
+    go(page, 'products/products-12')
+    menu(page, 'Delete')
+    page.get_by_role('button', name='Delete', exact=True).last.click()
+    page.wait_for_timeout(600)
+    go(page, 'admin/recycleBin')
+    text(page, 'Legacy desktop licence')
+    button(page, 'Restore')
+    text(page, 'restored')
+    # Reports: products sold, and a schedule.
+    go(page, 'report/productSales')
+    text(page, 'Revenue by Product')
+    button(page, 'Schedule')
+    page.get_by_role('button', name='Schedule', exact=True).last.click()
+    text(page, 'Scheduled:')
+    go(page, 'report')
+    text(page, 'Scheduled Reports')
+    # Territories and a person's own data.
+    go(page, 'admin/territories')
+    text(page, 'South India')
+    go(page, 'contacts/contacts-1')
+    with page.expect_download() as d:
+        menu(page, 'Download personal data')
+    assert d.value.suggested_filename.startswith('personal_data_'), d.value.suggested_filename
 
 
 def global_search(page):
@@ -444,7 +539,7 @@ def reminder(page):
     # The lead is Kabir's, so the reminder is in his list: a manager sees it under Team.
     go(page, 'reminders')
     button(page, 'Team')
-    text(page, 'Team work')
+    text(page, 'Team Work')
     text(page, 'Follow up:')
 
 
@@ -470,7 +565,7 @@ def tabs(page):
 
 
 def sidebar(page):
-    for label, route in [('Leads', 'leads'), ('Deals', 'pipeline'), ('Customers', 'accounts'), ('My work', 'activities'), ('Reports', 'forecast'),
+    for label, route in [('Leads', 'leads'), ('Deals', 'pipeline'), ('Customers', 'accounts'), ('My work', 'activities'), ('Reports', 'report'),
                          ('Campaigns', 'campaigns'), ('Customer Service', 'cases'), ('Administration', 'admin'), ('Home', 'dashboard')]:
         page.get_by_role('button', name=re.compile('^' + re.escape(label))).first.click()
         page.wait_for_timeout(600)
@@ -788,10 +883,10 @@ with sync_playwright() as p:
     page.on('pageerror', lambda e: errors.append(str(e)))
     page.on('console', lambda m: errors.append(m.text) if m.type == 'error' else None)
     page.goto(BASE)
-    page.get_by_text('Open deals').first.wait_for(timeout=30000)
+    page.get_by_text('Open Deals').first.wait_for(timeout=30000)
     for step in (sidebar, validation, create_lead, search, convert, edit_and_note, journey, delete, drag_drop, lost_reason, account_360,
                  saved_view, reminder, quick_add, tabs, pagination, filtering, board_move, email,
-                 stage, custom_field, settings, admin_tabs, nested_pages, simple_ux, sales_targets, case_sla, sequences, activities, reports, global_search, attachments, print_preview, customer_view, role_demo, my_day, quick_actions, log_call, assign_rule, duplicate_warning, smart_paste, email_autofill, merge, done_next, app_switcher,
+                 stage, custom_field, settings, admin_tabs, nested_pages, simple_ux, sales_targets, case_sla, sequences, activities, reports, report_gallery, crm_basics, global_search, attachments, print_preview, customer_view, role_demo, my_day, quick_actions, log_call, assign_rule, duplicate_warning, smart_paste, email_autofill, merge, done_next, app_switcher,
                  won_guard, next_step, work_queue, stale_stages, undo_delete, theme, browser_back, mobile_nav):
         try:
             step(page)

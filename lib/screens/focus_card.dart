@@ -7,7 +7,7 @@ import '../models/module.dart';
 import '../riverpod/access.dart';
 import '../riverpod/providers.dart';
 import '../riverpod/stages.dart';
-import '../widgets/section_card.dart';
+import '../widgets/dashboard_parts.dart';
 import 'common.dart';
 import 'stage_change.dart';
 import 'sla.dart';
@@ -24,15 +24,9 @@ class FocusCard extends ConsumerWidget {
     final tomorrow = DateTime(now.year, now.month, now.day + 1);
     final go = ref.read(routeProvider.notifier).go;
 
-    Widget row(IconData icon, Color color, String title, String detail, String route, Widget? action) => ListTile(
-          contentPadding: EdgeInsets.zero,
-          dense: true,
-          leading: Icon(icon, color: color, size: 20),
-          title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600)),
-          subtitle: Text(detail, maxLines: 1, overflow: TextOverflow.ellipsis),
-          trailing: action,
-          onTap: () => go(route),
-        );
+    // Same row as the HRMS dashboard lists: an illustrated badge, the title, a line under it, the action on the right.
+    Widget row(IconData icon, Color color, String title, String detail, String route, Widget? action) =>
+        ActivityTile(icon: icon, color: color, title: title, subtitle: detail, trailing: action, onTap: () => go(route));
 
     final mine = ref.watch(scopeProvider);
     final tasks = ref.watch(recordsProvider('tasks')).where((t) => mine(t) && t['status'] != 'Completed' && t['status'] != 'Canceled' && t['date'] != null && (t['date'] as DateTime).isBefore(tomorrow)).toList()
@@ -48,7 +42,12 @@ class FocusCard extends ConsumerWidget {
         : <Rec>[];
 
     final cases = role.sees('Customer Service') ? urgentCases(ref, ref.watch(recordsProvider('cases')).where(mine)) : <(Rec, CaseSla)>[];
+    // A salesperson's quotation waits on these, so they come first.
+    final approvals = role.delete ? ref.watch(recordsProvider('approvals')).where((a) => a['status'] == 'Pending').toList() : <Rec>[];
     final items = [
+      for (final a in approvals.take(2))
+        row(Icons.fact_check_outlined, AppColors.amber, '${a['name']}', 'Waiting for your approval · asked by ${titleOf(ref, 'users', a['requestedBy'])}', 'approvals',
+            TextButton(onPressed: () => go('approvals'), child: const Text('Review'))),
       for (final (c, s) in cases.take(3))
         row(s.current.state == SlaState.breached ? Icons.error_outline : Icons.timer_outlined, slaColor(s.current.state), '${c['number'] ?? ''} ${c['name']}', slaText(s.current, DateTime.now()), 'cases/${c['id']}',
             !role.write ? null : TextButton(onPressed: () => s.response.open ? replyToCase(context, ref, c) : escalateCase(context, ref, c), child: Text(s.response.open ? 'Reply' : 'Escalate'))),
@@ -70,9 +69,14 @@ class FocusCard extends ConsumerWidget {
         row(Icons.local_fire_department_outlined, AppColors.green, '${l['name']}', 'Hot lead · score ${leadScore(l)}', 'leads/${l['id']}', const Icon(Icons.chevron_right, size: 18)),
     ];
 
-    return SectionCard(
+    return DashboardCard(
       title: 'My Day',
-      child: items.isEmpty ? Text('All caught up.', style: TextStyle(color: AppColors.textFaint)) : Column(children: items),
+      hint: items.isEmpty ? null : '${items.length} to do',
+      onTap: () => go('activities'),
+      padding: const EdgeInsets.fromLTRB(20, 4, 20, 10),
+      child: items.isEmpty
+          ? Padding(padding: const EdgeInsets.symmetric(vertical: 12), child: Text('All caught up. Nothing needs you right now.', style: TextStyle(color: AppColors.textFaint)))
+          : Column(children: items),
     );
   }
 }

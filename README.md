@@ -78,6 +78,51 @@ Integrations, Currencies, Calendars, Scheduled Jobs. Each tab shows its content 
 - Values on a record page can be clicked to edit in place; empty fields are hidden until "Show all fields".
 - Light and dark follow the suite-wide `impacgo_theme` cookie shared with the other Impacgo apps.
 
+## Look and feel (same as HRMS)
+
+Home uses the HRMS dashboard layout: the greeting card on a soft gradient, four illustrated figures with coloured
+status chips, My Day (with an illustrated badge and an action on each row) beside the target and Recent Activity,
+Pipeline by Stage (ring) and Sales by Month (bars), then Quick Access module tiles. The figure cards, badges, charts,
+grid and two-column layout are copied from HRMS (`lib/widgets/illustration_badge.dart`, `stat_card.dart`,
+`responsive_grid.dart`, `two_col_layout.dart`, `charts/`, `dashboard_parts.dart`, `assets/illustrations/icons/`), so
+every screen with figures (Service Desk, company view, Performance) gets the same illustrations. Page titles, card
+titles, figure labels and tabs use Title Case like HRMS. The sidebar is unchanged and there is no module rail.
+
+## Reports & Analytics (same as HRMS)
+
+Reports opens a gallery of 13 ready-made reports in groups (Sales, Leads & Marketing, Activities, Customer Service,
+Custom), each an illustrated card with Generate, like HRMS Reports & Analytics. Seven open a report page
+(`lib/screens/report_center.dart`, route `report/<id>`): Sales Pipeline, Won Deals, Lead, Campaign, Activity and
+Case & SLA. Each has the HRMS filter bar (period from Today to This Financial Year, All Time or a custom range;
+salesperson; the report's own filters; Compare to previous period), summary figures with the previous value and
+change, four charts (click a bar to narrow the table), a detail table that opens the record, and Export CSV. The
+other cards open the existing Forecast, Lost Deals, Funnel, Salespeople, Lead Sources, Acquisition and Report
+Builder screens. A role sees only the reports for the sections it can open.
+
+## Products, approvals, territories, audit trail (sample data)
+
+- **Products and Price Lists** (tabs under Deals): products with list price, unit, GST and HSN/SAC; price lists as a
+  change to the list price, picked by company type (Partner, Reseller) or by hand on the deal.
+- **Products on a deal** (`lib/screens/deal_products.dart`): add lines with quantity, price and discount; the deal amount
+  follows the lines (after discount, before GST); totals with GST; **Preview quotation** prints or saves a PDF; the
+  quotation sent to Chain carries the lines.
+- **Discount approvals** (My Work > Approvals): a line discount above the limit in General Settings (10%) holds the
+  quotation until a manager approves; the salesperson asks with a reason, the manager approves or turns it down with a
+  comment (also from Home > My Day); a manager approving on the deal answers the waiting request.
+- **Territories** (Administration): regions with their cities and manager; a company or lead in a listed city joins
+  its territory by itself; lists filter by territory, and the pipeline, won and lead reports have a Territory filter.
+- **Audit trail**: every create, field change (old and new value), delete, restore and erase is recorded with the
+  person and time: on each record (History) and in Administration > Audit Log, with filters and CSV export.
+- **Recycle Bin** (Administration): deleted records wait 30 days and can be restored with their links.
+- **Scheduled reports**: Schedule on any report (daily, weekly, monthly, period, people); listed on the Reports page
+  with Send now, pause and delete. Sending needs the mail server (backend).
+- **Product Sales Report**: units and revenue by product, category, month and salesperson from won deals.
+- **Consent and personal data** (Digital Personal Data Protection Act): email and WhatsApp consent with date and source
+  on leads and contacts; More actions > Download personal data (JSON) and Erase personal data (managers).
+
+The rules are in `lib/data/catalog.dart` with unit tests in `test/catalog_test.dart`; the `crm_basics` end-to-end
+check walks through all of it.
+
 ## Kept simple
 
 - **Home** starts with My Day (what to do now), then my target and four numbers (open deals, expected revenue, won,

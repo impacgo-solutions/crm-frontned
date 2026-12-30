@@ -28,6 +28,7 @@ flutter:
   assets:
     - assets/images/logo_master.png
     - assets/illustrations/
+    - assets/illustrations/icons/
   fonts:
     - family: Inter
       fonts:

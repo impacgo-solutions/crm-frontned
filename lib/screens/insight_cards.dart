@@ -26,7 +26,7 @@ class AiInsights extends ConsumerWidget {
       if (unpaid.isNotEmpty) (Icons.receipt_long_outlined, '${unpaid.length == 1 ? '1 customer invoice is' : '${unpaid.length} customer invoices are'} unpaid. Check before offering new credit.', 'accounts/${unpaid.first['accountId']}'),
     ];
     return SectionCard(
-      title: 'AI insights',
+      title: 'AI Insights',
       hint: 'Demo: simple rules over mock data, no AI model is called',
       child: Column(children: [
         if (items.isEmpty) const Text('Nothing needs attention.'),

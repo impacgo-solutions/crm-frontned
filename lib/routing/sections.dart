@@ -22,16 +22,16 @@ const navGroups = <String, List<Section>>{
   '': [
     Section('Home', Icons.space_dashboard_outlined, {'dashboard': 'Home'}),
     Section('Leads', Icons.person_add_alt_outlined, {'leads': 'Leads'}),
-    Section('Deals', Icons.monetization_on_outlined, {'pipeline': 'Deals'}, also: {'opportunities'}),
+    Section('Deals', Icons.monetization_on_outlined, {'pipeline': 'Deals', 'products': 'Products', 'priceLists': 'Price Lists'}, also: {'opportunities'}),
     Section('Customers', Icons.apartment_outlined, {'accounts': 'Companies', 'contacts': 'Contacts'}),
-    Section('My work', Icons.task_alt, {'activities': 'My work', 'calendar': 'Calendar', 'emails': 'Email'},
+    Section('My work', Icons.task_alt, {'activities': 'My Work', 'calendar': 'Calendar', 'emails': 'Email', 'approvals': 'Approvals'},
         also: {'tasks', 'meetings', 'calls', 'reminders', 'emailTemplates', 'documents'}),
-    Section('Reports', Icons.insights_outlined, {'forecast': 'Forecast', 'funnel': 'Funnel', 'lostDeals': 'Lost deals', 'people': 'Salespeople', 'reports': 'Report builder'},
+    Section('Reports', Icons.insights_outlined, {'report': 'All Reports', 'forecast': 'Forecast', 'funnel': 'Funnel', 'lostDeals': 'Lost Deals', 'people': 'Salespeople', 'reports': 'Report Builder'},
         also: {'revenue', 'performance', 'team', 'sourceReport', 'acquisition'}),
   ],
   'Manage': [
-    Section('Campaigns', Icons.campaign_outlined, {'campaigns': 'Campaigns', 'leadSources': 'Lead sources', 'segments': 'Segments', 'targetLists': 'Target lists', 'massEmails': 'Mass email'}),
-    Section('Customer Service', Icons.support_agent_outlined, {'cases': 'Cases', 'serviceDesk': 'Service desk', 'articles': 'Knowledge base'},
+    Section('Campaigns', Icons.campaign_outlined, {'campaigns': 'Campaigns', 'leadSources': 'Lead Sources', 'segments': 'Segments', 'targetLists': 'Target Lists', 'massEmails': 'Mass Email'}),
+    Section('Customer Service', Icons.support_agent_outlined, {'cases': 'Cases', 'serviceDesk': 'Service Desk', 'articles': 'Knowledge Base'},
         // Service requests are a Type filter on Cases, follow-ups are on the Service desk; the old addresses still open.
         also: {'serviceRequests', 'interactions', 'serviceFollowUps'}),
     Section('Administration', Icons.settings_outlined, {'admin': 'Administration'}, also: {...adminTabKeys}),
@@ -40,13 +40,19 @@ const navGroups = <String, List<Section>>{
 
 /// Administration's tabs in their groups (the old page's sections); the tab strip puts a divider between groups.
 const adminGroups = <String, Map<String, String>>{
-  'Users and access': {'users': 'Users', 'teams': 'Teams', 'roles': 'Roles', 'permissions': 'Permissions', 'portals': 'Portals', 'authLog': 'Sign-in Log'},
+  'Users and access': {
+    'users': 'Users', 'teams': 'Teams', 'roles': 'Roles', 'permissions': 'Permissions', 'territories': 'Territories', 'portals': 'Portals',
+    'authLog': 'Sign-in Log', 'auditLog': 'Audit Log',
+  },
   'Sales process': {
     'pipeline-stages': 'Pipeline Stages', 'targets': 'Sales Targets', 'automation': 'Automation', 'customFields': 'Custom Fields',
   },
   'Customer service': {'slaPolicies': 'SLA Policies'},
   'Email and templates': {'emailAccounts': 'Email Accounts', 'emailTemplates': 'Email Templates', 'pdfTemplates': 'PDF Templates', 'leadCapture': 'Lead Capture', 'webhooks': 'Webhooks'},
-  'System': {'settings': 'General Settings', 'integrations': 'Integrations', 'currencies': 'Currencies', 'calendars': 'Calendars', 'jobs': 'Scheduled Jobs'},
+  'System': {
+    'settings': 'General Settings', 'integrations': 'Integrations', 'currencies': 'Currencies', 'calendars': 'Calendars', 'jobs': 'Scheduled Jobs',
+    'recycleBin': 'Recycle Bin',
+  },
 };
 
 /// Every Administration tab, in order: route -> label.
@@ -62,7 +68,7 @@ final adminLabels = {...adminTabs, ...automationParts};
 const adminTabKeys = {
   'users', 'teams', 'roles', 'permissions', 'pipeline-stages', 'assignmentRules', 'workflows', 'customFields', 'emailAccounts',
   'pdfTemplates', 'leadCapture', 'webhooks', 'settings', 'integrations', 'currencies', 'calendars', 'portals', 'jobs', 'authLog',
-  'targets', 'sequences', 'slaPolicies', 'enrollments', 'automation',
+  'targets', 'sequences', 'slaPolicies', 'enrollments', 'automation', 'territories', 'auditLog', 'recycleBin',
 };
 
 /// A nested page: one record or a company view, opened from a list. It shows without the sidebar, with a way back to

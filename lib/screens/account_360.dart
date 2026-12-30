@@ -40,10 +40,10 @@ class _Account360State extends ConsumerState<Account360> {
 
     final top = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       ResponsiveGrid(columns: 4, collapsedColumns: 2, collapseBreakpoint: kTabletBreakpoint, children: [
-        StatCard(icon: Icons.stacked_line_chart, iconBg: AppColors.blue50, iconFg: AppColors.blue600, value: moneyShort(sum(opps.where(isOpenDeal))), label: 'Open pipeline'),
+        StatCard(icon: Icons.stacked_line_chart, iconBg: AppColors.blue50, iconFg: AppColors.blue600, value: moneyShort(sum(opps.where(isOpenDeal))), label: 'Open Deals'),
         StatCard(icon: Icons.emoji_events_outlined, iconBg: AppColors.greenBg, iconFg: AppColors.green, value: moneyShort(sum(opps.where((o) => o['stage'] == 'Won'))), label: 'Won'),
         StatCard(icon: Icons.account_balance_wallet_outlined, iconBg: AppColors.amberBg, iconFg: AppColors.amber, value: moneyShort(outstanding), label: 'Outstanding (Finance)'),
-        StatCard(icon: Icons.support_agent_outlined, iconBg: AppColors.purpleBg, iconFg: AppColors.purple, value: '$openCases', label: 'Open cases'),
+        StatCard(icon: Icons.support_agent_outlined, iconBg: AppColors.purpleBg, iconFg: AppColors.purple, value: '$openCases', label: 'Open Cases'),
       ]),
       const SizedBox(height: 14),
       Wrap(spacing: 8, runSpacing: 8, children: [for (final t in _tabs) ChoiceChip(label: Text(t), selected: _tab == t, onSelected: (_) => setState(() => _tab = t))]),
@@ -84,7 +84,7 @@ class _Account360State extends ConsumerState<Account360> {
           (d['date'] as DateTime, Icons.receipt_long_outlined, '$label ${d['id']} · ${money(d['amount'] as num)}', null),
     ]..sort((a, b) => b.$1.compareTo(a.$1));
     return SectionCard(
-      title: 'Unified activity timeline',
+      title: 'Activity Timeline',
       child: Column(children: [
         if (events.isEmpty) const Text('No activity yet.'),
         for (final (date, icon, text, path) in events.take(40))

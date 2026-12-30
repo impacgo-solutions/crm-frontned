@@ -11,6 +11,7 @@ import '../widgets/section_card.dart';
 import '../widgets/toast/toast_service.dart';
 import '../core/theme/breakpoints.dart';
 import '../routing/sections.dart';
+import 'audit.dart';
 import 'common.dart';
 import 'list_screen.dart';
 import 'sequences.dart';
@@ -72,6 +73,8 @@ Widget adminTabBody(String id) => switch (id) {
       'integrations' => const SettingsScreen(integrations: true),
       'sequences' => const SequencesScreen(),
       'targets' => const TargetsBoard(),
+      'auditLog' => const AuditLogScreen(),
+      'recycleBin' => const RecycleBinScreen(),
       _ => ListScreen(key: ValueKey('admin-$id'), module: id),
     };
 
@@ -368,7 +371,7 @@ class StagesScreen extends ConsumerWidget {
 /// Settings and integration values, kept for the session.
 final settingsProvider = StateProvider<Map<String, Object>>((ref) => {
       'Company name': 'Impacgo', 'Default currency': 'INR', 'Time zone': 'Asia/Kolkata', 'Date format': 'D MMM YYYY', 'Language': 'English',
-      'Records per page': '10', 'Outbound from address': 'hello@impacgo.example', 'Require two-factor sign-in': false,
+      'Records per page': '10', 'Outbound from address': 'hello@impacgo.example', 'Discount needing approval (%)': '10', 'Require two-factor sign-in': false,
       'Email notifications': true, 'In-app notifications': true,
       'Google Maps': false, 'Google reCAPTCHA': false, 'LDAP sign-in': false, 'OIDC single sign-on': false, 'S3 file storage': false,
     });
