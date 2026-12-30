@@ -15,7 +15,12 @@ OUT="$(pwd)/build/pages"
 
 # MSYS_NO_PATHCONV stops Git Bash on Windows from turning "/repo/" into a Windows path. The output folder is given
 # relative to the repo, because Flutter's shader compiler on Windows cannot use a Git Bash path such as /c/Users/...
+# Start from an empty folder: a half-written one from an earlier failed build would ship without fonts and icons.
+rm -rf "$OUT"
 MSYS_NO_PATHCONV=1 "$FLUTTER" build web --release --no-web-resources-cdn --base-href "/$REPO/" -o build/pages
+for f in index.html main.dart.js flutter_bootstrap.js assets/FontManifest.json assets/AssetManifest.bin.json assets/fonts/MaterialIcons-Regular.otf; do
+  [ -s "$OUT/$f" ] || { echo "Build is missing $f; nothing was published." >&2; exit 1; }
+done
 touch "$OUT/.nojekyll"   # serve every file as it is
 
 # Publish the build folder as the only content of gh-pages (a fresh commit each time).
