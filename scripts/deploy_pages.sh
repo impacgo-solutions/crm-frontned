@@ -13,7 +13,8 @@ REMOTE="$(git remote get-url origin)"
 REPO="$(basename -s .git "$REMOTE")"
 OUT="$(pwd)/build/pages"
 
-"$FLUTTER" build web --release --no-web-resources-cdn --base-href "/$REPO/" -o "$OUT"
+# MSYS_NO_PATHCONV stops Git Bash on Windows from turning "/repo/" into a Windows path.
+MSYS_NO_PATHCONV=1 "$FLUTTER" build web --release --no-web-resources-cdn --base-href "/$REPO/" -o "$OUT"
 touch "$OUT/.nojekyll"   # serve every file as it is
 
 # Publish the build folder as the only content of gh-pages (a fresh commit each time).
